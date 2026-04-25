@@ -1,0 +1,40 @@
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, classification_report
+
+def get_network_flow(n=1200, noise_level=0.0):
+    labels = ['HTTP', 'HTTPS', 'DNS', 'VoIP', 'BitTorrent']
+    output = []
+    for _ in range(n):
+        p = np.random.choice(labels)
+        if p == 'HTTP': s, t = 520, 0.12
+        elif p == 'HTTPS': s, t = 1150, 0.06
+        elif p == 'DNS': s, t = 95, 0.015
+        elif p == 'VoIP': s, t = 210, 0.025
+        else: s, t = 1480, 0.002
+        
+        s += np.random.normal(0, 50 * noise_level)
+        t += np.random.normal(0, 0.01 * noise_level)
+        output.append([max(1, s), max(0.0001, t), p])
+    return pd.DataFrame(output, columns=['size', 'time', 'label'])
+
+df_clean = get_network_flow(noise_level=0.1)
+X = df_clean[['size', 'time']]
+y = df_clean['label']
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+model = RandomForestClassifier(n_estimators=150, max_depth=10, random_state=42)
+model.fit(X_train, y_train)
+
+clean_acc = accuracy_score(y_test, model.predict(X_test))
+print(f"Standard Accuracy (Low Noise): {clean_acc:.4f}")
+
+df_noisy = get_network_flow(n=300, noise_level=0.8)
+noisy_acc = accuracy_score(df_noisy['label'], model.predict(df_noisy[['size', 'time']]))
+print(f"Noise Stress Test Accuracy (High Noise): {noisy_acc:.4f}")
+
+print("\nFinal Classification Report:")
+print(classification_report(y_test, model.predict(X_test)))
